@@ -1,7 +1,7 @@
 /* Service worker: deixa o app instalável, abre mais rápido e recebe as notificações (OneSignal). */
 try { importScripts('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js'); } catch (e) {}
 
-var CACHE = 'jb-v1';
+var CACHE = 'jb-v2';
 var ARQUIVOS = ['./', 'index.html', 'config.js', 'css/estilo.css', 'js/comum.js', 'js/app.js', 'icons/logo.png', 'icons/icon-192.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', function (e) {

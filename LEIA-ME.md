@@ -30,6 +30,8 @@ Enquanto o `config.js` estiver com `API_URL: ''`, o app roda em **modo demonstra
    - Quem pode acessar: **Qualquer pessoa**
 8. Clique em **Implantar** e copie o **URL do app da Web**, que termina em `/exec`. Mande esse link para o Claude, ou cole no `config.js` em `API_URL`.
 
+> **Atualizou o Code.gs?** Cole o novo conteúdo, rode **configurar** de novo (atualiza os cabeçalhos da planilha) e publique uma nova versão.
+>
 > Se mudar o Code.gs depois, vá em **Implantar → Gerenciar implantações →** lápis → **Versão: nova versão → Implantar**. Assim o link continua o mesmo.
 
 ## Passo 2 · Site do app (GitHub Pages) · 10 minutos
@@ -67,7 +69,7 @@ Quer um endereço próprio, como `bemestar.irmaosgatto.com.br`? Dá para apontar
 
 ## Como funciona para o funcionário
 
-1. Cadastro com **nome completo e data de nascimento**, mais o aceite do termo.
+1. Cadastro com **nome completo, data de nascimento e setor**, mais o aceite do termo.
 2. **Roda da Vida inicial**: notas de 0 a 10 em 10 áreas, com a roda desenhada na hora.
 3. **Antes do início**, o app mostra a contagem regressiva, o botão para instalar e o lembrete.
 4. **Durante os 15 dias**, um check-in por dia: 8 perguntas com carinhas. Dias perdidos ficam em branco no mapa. Dá para corrigir as respostas do mesmo dia.
@@ -81,6 +83,9 @@ Quer um endereço próprio, como `bemestar.irmaosgatto.com.br`? Dá para apontar
 - **Sentido:** Propósito e fé
 
 ## O painel do organizador
+- **Filtro por setor** em Visão geral e Roda da Vida, e uma **comparação entre setores** (índice, adesão, tema mais difícil e área da roda mais baixa). Setores com **menos de 5 pessoas ficam ocultos**, para ninguém ser identificado.
+- **O que mostrar à liderança:** Visão geral e Roda da Vida (empresa e setores), sempre sem nomes. As devolutivas individuais são só para a própria pessoa e para a organização.
+- A lista de setores fica em **Configurações → Setores** (um por linha). Ela já vem com: Escritório LEM, Escritório Barreiras, Sudotex, Liberdade, El'dourado, Placas, Vale do Ouro e São Marcos.
 - **Visão geral:** número de participantes, quem respondeu hoje, adesão, índice do grupo e quantos tiveram muitos dias difíceis. Tem um título automático com o ponto mais frágil do grupo, as barras por tema e o bem-estar dia a dia.
 - **Roda da Vida:** a roda média do grupo, início × fim, e as áreas mais baixas.
 - **Participantes:** busca, filtro "muitos dias difíceis", devolutiva individual, exclusão (LGPD), **ocultar nomes** para projetar e download em CSV (abre no Excel).
@@ -88,7 +93,7 @@ Quer um endereço próprio, como `bemestar.irmaosgatto.com.br`? Dá para apontar
 
 ## Cuidados (LGPD e ética)
 - Dados de saúde emocional são **sensíveis**. Combine com a empresa quem guarda os dados e quando serão apagados (sugestão: até 60 dias após a palestra).
-- O termo diz que **só a equipe organizadora** vê as respostas individuais, **nunca a chefia**. Cumpra isso: na palestra, mostre só os dados do grupo, com nomes ocultos.
+- O termo diz que **só a equipe organizadora** vê as respostas individuais, **nunca a chefia**, e que a empresa recebe só resultados do grupo e por setor, sem nomes, de setores com 5 pessoas ou mais. Cumpra isso à risca.
 - Nome + data de nascimento é um acesso simples. Um colega que saiba os dois poderia entrar no app de outra pessoa. Se isso preocupar, dá para acrescentar um PIN de 4 números.
 - Tenha um caminho de apoio para quem a devolutiva mostrar muitos dias difíceis (RH, plano de saúde, UBS, CVV 188).
 

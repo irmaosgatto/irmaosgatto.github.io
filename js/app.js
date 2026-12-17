@@ -73,7 +73,8 @@ function telaEntrada(modo = 'novo') {
    ${modo === 'novo' ? '' : '<h2>Entrar de novo</h2><p class="nota">Use o mesmo nome completo e a mesma data de nascimento do cadastro.</p>'}
    <label class="f" for="nome">Nome completo</label><input class="i" id="nome" autocomplete="name" autocapitalize="words">
    <label class="f" for="nasc">Data de nascimento</label><input class="i" id="nasc" inputmode="numeric" placeholder="dd/mm/aaaa" maxlength="10" autocomplete="bday">
-   ${modo === 'novo' ? `<label class="chk"><input type="checkbox" id="ok"><span>Participo por vontade própria. Entendo que é um exercício de autoconhecimento, não um diagnóstico. Minhas respostas são vistas só pela equipe organizadora do programa, nunca pela minha chefia, e os resultados mostrados na palestra são do grupo, <b>sem identificação</b> (LGPD). Posso pedir a exclusão dos meus dados quando quiser.</span></label>` : ''}
+   ${modo === 'novo' ? `<label class="f" for="setor">Setor onde você trabalha</label><select class="i" id="setor">${opcoesSetor()}</select>
+   <label class="chk"><input type="checkbox" id="ok"><span>Participo por vontade própria. Entendo que é um exercício de autoconhecimento, não um diagnóstico. Minhas respostas individuais são vistas só pela equipe organizadora do programa, <b>nunca pela minha chefia</b>. A empresa recebe apenas resultados do grupo e por setor, <b>sem nomes</b>, e só de setores com 5 pessoas ou mais (LGPD). Posso pedir a exclusão dos meus dados quando quiser.</span></label>` : ''}
    <div class="msg" id="erro" hidden></div>
    <div style="margin-top:18px"><button class="btn" id="be">${modo === 'novo' ? 'Começar' : 'Entrar'}</button></div>
   </form>
@@ -83,13 +84,19 @@ function telaEntrada(modo = 'novo') {
     e.preventDefault();
     const nome = $('nome').value, nasc = dataISO($('nasc').value), b = $('be');
     if (!nasc) return erroForm('Escreva a data de nascimento assim: 25/03/1985.');
+    if (modo === 'novo' && !$('setor').value) return erroForm('Escolha o seu setor.');
     ocupado(b, modo === 'novo' ? 'Cadastrando…' : 'Entrando…');
     try {
-      const r = modo === 'novo' ? await J.api('cadastrar', { nome, nascimento: nasc, consentimento: $('ok').checked }) : await J.api('entrar', { nome, nascimento: nasc });
+      const r = modo === 'novo' ? await J.api('cadastrar', { nome, nascimento: nasc, setor: $('setor').value, consentimento: $('ok').checked }) : await J.api('entrar', { nome, nascimento: nasc });
       if (r.erro) { livre(b); return erroForm(r.erro); }
       S.id = r.id; LS.set('jb-id', r.id); if (OS) OS.login(r.id); carregar();
     } catch (x) { livre(b); erroForm(ERRO_REDE); }
   });
+  if (modo === 'novo' && !S.setores) J.api('config').then(c => { S.setores = c.setores || []; const sel = $('setor'); if (sel) { const v = sel.value; sel.innerHTML = opcoesSetor(); sel.value = v; } }).catch(() => {});
+}
+function opcoesSetor() {
+  if (!S.setores) return '<option value="">Carregando…</option>';
+  return '<option value="">Escolha…</option>' + S.setores.map(x => `<option>${J.esc(x)}</option>`).join('');
 }
 function erroForm(m) { const d = $('erro'); d.textContent = m; d.hidden = false; d.scrollIntoView({ block: 'center' }); }
 
@@ -136,6 +143,9 @@ function render() {
     else corpo = `<div class="centro">${J.face(2)}<h2 style="margin-top:10px">Seu dia está registrado</h2><p>${pg.hoje === pg.fim ? 'Este foi o último dia. Obrigado por participar!' : 'Volte amanhã, de preferência no fim do dia.'}</p></div>
       <button class="btn claro" data-a="editar">Mudar as respostas de hoje</button>`;
   }
+  if (!e.participante.setor && pg.setores) corpo = `<div class="card sol"><h3>Qual é o seu setor?</h3><p>Precisamos dessa informação para os resultados por setor (sempre sem nomes).</p>
+    <select class="i" id="meuSetor" aria-label="Seu setor"><option value="">Escolha…</option>${pg.setores.map(x => `<option>${J.esc(x)}</option>`).join('')}</select>
+    <button class="btn sun" data-a="salvar-setor">Salvar setor</button></div>` + corpo;
   if (liberada) {
     if (!e.roda.final) corpo += `<div class="card sol"><h3>Última etapa: a Roda da Vida de novo</h3><p>Dê as notas mais uma vez para comparar com o início do programa.</p><button class="btn sun" data-a="roda-final">Fazer a Roda final</button></div>`;
     corpo += `<div class="card verde"><h3>Sua devolutiva está pronta</h3><p>Veja como foram os seus ${pg.dias} dias.</p><button class="btn" data-a="devolutiva">Ver minha devolutiva</button></div>`;
@@ -240,6 +250,12 @@ document.addEventListener('click', async e => {
     case 'editar': S.edit = true; S.resp = {}; return render();
     case 'cancelar': S.edit = false; S.resp = {}; return render();
     case 'salvar-roda': return salvarRoda(a);
+    case 'salvar-setor': {
+      const v = $('meuSetor').value; if (!v) return aviso('Escolha o seu setor.');
+      ocupado(a, 'Salvando…');
+      try { const r = await J.api('setor', { id: S.id, setor: v }); if (r.erro) { livre(a); return aviso(r.erro); } S.est = r; render(); aviso('Setor salvo.', true); } catch (x) { livre(a); aviso(ERRO_REDE); }
+      return;
+    }
     case 'roda-final': S.tela = 'roda'; S.fase = 'final'; S.notas = {}; return render();
     case 'ver-roda': S.tela = 'roda-ver'; return render();
     case 'devolutiva': S.tela = 'devolutiva'; render(); return scrollTo(0, 0);

@@ -4,6 +4,8 @@
   function soma(s, n) { var p = s.split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n)).toISOString().slice(0, 10); }
   var NOMES = 'Ana Paula Souza,Bruno Henrique Lima,Carla Dias,Diego Alves,Elaine Rocha,Fábio Nunes,Gisele Prado,Hugo Teixeira,Ivone Melo,João Pedro Silva,Karina Lopes,Luiz Carlos Moura,Marta Ribeiro,Nelson Costa,Olívia Ramos,Paulo Mendes,Queila Barros,Rafael Pinto,Sandra Moura,Tiago Freitas,Úrsula Campos,Vanderlei Reis,Wesley Araújo,Yara Fontes,José Martins,Adriana Gomes,Benedito Cruz,Cíntia Vaz,Douglas Farias,Edna Paiva,Flávio Brito,Graça Leite,Hélio Sampaio,Isabela Queiroz,Jair Monteiro,Kátia Rezende,Leandro Matos,Márcia Duarte,Nilton Sales,Odete Assis,Pedro Henrique Gatti,Raquel Torres,Sérgio Neves,Tânia Bastos,Valdir Coelho,Wanda Pires,Alex Moreira,Beatriz Lacerda,César Antunes,Débora Castro,Everton Luz,Fernanda Cunha,Gustavo Peixoto,Helena Braga,Ivan Siqueira,Joana Prates,Kléber Simões,Lúcia Ventura,Mauro Fagundes,Natália Borges,Otávio Rangel,Priscila Amaral,Reginaldo Viana,Simone Dutra,Thiago Galvão,Vera Lúcia Santos,Wagner Tavares,Zilda Carvalho'.split(',');
 
+  // distribuição fictícia: 'São Marcos' fica com poucas pessoas para mostrar a proteção de grupos pequenos
+  var SETORES_DEMO = ['Escritório LEM', 'Escritório LEM', 'Escritório Barreiras', 'Sudotex', 'Sudotex', 'Liberdade', 'Liberdade', "El'dourado", 'Placas', 'Placas', 'Vale do Ouro', 'Vale do Ouro'];
   function semear() {
     var m = GAS_DEMO.mem(), pg = programa_(), hoje = pg.hoje;
     ['Participantes', 'Respostas', 'Roda'].forEach(function (n) {
@@ -12,9 +14,9 @@
     var s = 11; function rnd() { s = (s * 16807) % 2147483647; return s / 2147483647; }
     var P = aba_('Participantes', CAB_P), R = aba_('Respostas', CAB_R), W = aba_('Roda', CAB_W);
     NOMES.forEach(function (n, i) {
-      var id = 'ficticio-' + i;
-      P.appendRow([id, n, chaveNome_(n), (1965 + Math.floor(rnd() * 38)) + '-0' + (1 + Math.floor(rnd() * 9)) + '-1' + Math.floor(rnd() * 9), soma(pg.inicio, -3) + ' 10:00:00', 'sim']);
-      var base = 0.75 + rnd() * 1.0, ader = rnd() < 0.6 ? 0.95 : 0.55 + rnd() * 0.3;
+      var id = 'ficticio-' + i, setor = i === 3 || i === 40 ? 'São Marcos' : SETORES_DEMO[Math.floor(rnd() * SETORES_DEMO.length)];
+      P.appendRow([id, n, chaveNome_(n), (1965 + Math.floor(rnd() * 38)) + '-0' + (1 + Math.floor(rnd() * 9)) + '-1' + Math.floor(rnd() * 9), soma(pg.inicio, -3) + ' 10:00:00', 'sim', setor]);
+      var base = 0.75 + rnd() * 1.0 + ({ 'Placas': -0.3, 'Sudotex': -0.2, 'Escritório LEM': 0.25 }[setor] || 0), ader = rnd() < 0.6 ? 0.95 : 0.55 + rnd() * 0.3;
       var notas = AREAS.map(function (a, j) { return Math.max(1, Math.min(10, Math.round(3 + base * 3 + [-0.5, -1.5, -1.8, 1.2, 0, 0, 0.5, -2, -0.6, 0.4][j] + rnd() * 3 - 1.5))); });
       W.appendRow([id, 'inicial'].concat(notas).concat([soma(pg.inicio, -1) + ' 12:00:00']));
       for (var d = 0; d < pg.dias; d++) {

@@ -12,7 +12,9 @@ var FUSO = 'America/Sao_Paulo';
 var DIAS_PROGRAMA = 15;
 var TEMAS = ['sono', 'energia', 'humor', 'calma', 'paciencia', 'foco', 'corpo', 'conexao'];
 var AREAS = ['saude', 'emocional', 'lazer', 'familia', 'social', 'afetiva', 'trabalho', 'financas', 'aprendizado', 'proposito'];
-var CAB_P = ['id', 'nome', 'nome_chave', 'nascimento', 'criado_em', 'consentimento'];
+var CAB_P = ['id', 'nome', 'nome_chave', 'nascimento', 'criado_em', 'consentimento', 'setor'];
+// Setores iniciais. Depois dá para mudar a lista pelo painel (Configurações).
+var SETORES_PADRAO = ['Escritório LEM', 'Escritório Barreiras', 'Sudotex', 'Liberdade', "El'dourado", 'Placas', 'Vale do Ouro', 'São Marcos'];
 var CAB_R = ['participante_id', 'data'].concat(TEMAS).concat(['registrado_em']);
 var CAB_W = ['participante_id', 'fase'].concat(AREAS).concat(['registrado_em']);
 
@@ -27,7 +29,7 @@ function doPost(e) {
   try { req = JSON.parse(e.postData.contents); } catch (x) { return json_({ erro: 'Pedido inválido.' }); }
   var acoes = {
     config: apiConfig_, cadastrar: apiCadastrar_, entrar: apiEntrar_, estado: apiEstado_,
-    checkin: apiCheckin_, roda: apiRoda_,
+    checkin: apiCheckin_, roda: apiRoda_, setor: apiSetor_,
     adminLogin: apiAdminLogin_, adminDados: apiAdminDados_, adminSalvarConfig: apiAdminSalvarConfig_,
     adminExcluir: apiAdminExcluir_, adminLembrete: apiAdminLembrete_
   };
@@ -82,8 +84,14 @@ function programa_() {
   return {
     inicio: inicio, fim: fim, dias: DIAS_PROGRAMA, hoje: hoje, fase: fase,
     hora: Number(p.getProperty('HORA_LEMBRETE') || 17),
-    mensagem: p.getProperty('MSG_LEMBRETE') || 'Já fez seu check-in de hoje? Leva só 1 minuto. 💚'
+    mensagem: p.getProperty('MSG_LEMBRETE') || 'Já fez seu check-in de hoje? Leva só 1 minuto. 💚',
+    setores: setores_()
   };
+}
+
+function setores_() {
+  try { var s = JSON.parse(props_().getProperty('SETORES') || 'null'); if (s && s.length) return s; } catch (x) {}
+  return SETORES_PADRAO;
 }
 
 function participante_(id) {
@@ -102,7 +110,9 @@ function rodaDe_(r) {
 
 /** Rode UMA vez pelo editor (Executar ▶) para criar as abas, o lembrete diário e autorizar o script. */
 function configurar() {
-  aba_('Participantes', CAB_P); aba_('Respostas', CAB_R); aba_('Roda', CAB_W);
+  [['Participantes', CAB_P], ['Respostas', CAB_R], ['Roda', CAB_W]].forEach(function (a) {
+    aba_(a[0], a[1]).getRange(1, 1, 1, a[1].length).setValues([a[1]]).setFontWeight('bold'); // garante o cabeçalho atualizado
+  });
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === 'lembreteDiario') ScriptApp.deleteTrigger(t);
   });
@@ -119,6 +129,8 @@ function apiCadastrar_(q) {
   var nasc = String(q.nascimento || '').slice(0, 10);
   if (chave.split(' ').length < 2) return { erro: 'Escreva seu nome completo (nome e sobrenome).' };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(nasc) || nasc < '1930-01-01' || nasc > '2012-12-31') return { erro: 'Confira a data de nascimento.' };
+  var setor = String(q.setor || '').trim();
+  if (setores_().indexOf(setor) < 0) return { erro: 'Escolha o seu setor na lista.' };
   if (!q.consentimento) return { erro: 'Para participar, é preciso aceitar o termo.' };
   var l = trava_();
   try {
@@ -126,7 +138,7 @@ function apiCadastrar_(q) {
     var ja = linhas_(sh).filter(function (r) { return r[2] === chave && normData_(r[3]) === nasc; })[0];
     if (ja) return { id: ja[0], nome: ja[1], jaExistia: true };
     var id = Utilities.getUuid();
-    sh.appendRow([id, nome, chave, nasc, carimbo_(), 'sim']);
+    sh.appendRow([id, nome, chave, nasc, carimbo_(), 'sim', setor]);
     return { id: id, nome: nome };
   } finally { l.releaseLock(); }
 }
@@ -145,7 +157,18 @@ function apiEstado_(q) {
     .map(respostaDe_).sort(function (a, b) { return a.data < b.data ? -1 : 1; });
   var roda = {};
   linhas_(aba_('Roda', CAB_W)).forEach(function (r) { if (r[0] === q.id) roda[r[1]] = rodaDe_(r); });
-  return { participante: { id: p[0], nome: p[1] }, respostas: resp, roda: roda, programa: programa_() };
+  return { participante: { id: p[0], nome: p[1], setor: p[6] || '' }, respostas: resp, roda: roda, programa: programa_() };
+}
+
+/** Para quem se cadastrou sem setor (ou cujo setor mudou de nome). */
+function apiSetor_(q) {
+  if (setores_().indexOf(String(q.setor || '')) < 0) return { erro: 'Escolha o seu setor na lista.' };
+  var l = trava_();
+  try {
+    var sh = aba_('Participantes', CAB_P), v = sh.getDataRange().getValues();
+    for (var i = 1; i < v.length; i++) if (v[i][0] === q.id) { sh.getRange(i + 1, 7, 1, 1).setValues([[q.setor]]); break; }
+  } finally { l.releaseLock(); }
+  return apiEstado_(q);
 }
 
 function apiCheckin_(q) {
@@ -204,7 +227,7 @@ function apiAdminDados_(q) {
     programa: programa_(),
     lembretesAtivos: !!(props_().getProperty('ONESIGNAL_APP_ID') && props_().getProperty('ONESIGNAL_API_KEY')),
     participantes: linhas_(aba_('Participantes', CAB_P)).map(function (r) {
-      return { id: r[0], nome: r[1], nascimento: normData_(r[3]), criado: String(r[4]).slice(0, 10) };
+      return { id: r[0], nome: r[1], nascimento: normData_(r[3]), criado: String(r[4]).slice(0, 10), setor: r[6] || '' };
     }),
     respostas: linhas_(aba_('Respostas', CAB_R)).map(respostaDe_),
     roda: linhas_(aba_('Roda', CAB_W)).map(rodaDe_)
@@ -224,6 +247,12 @@ function apiAdminSalvarConfig_(q) {
   }
   if (q.mensagem) p.setProperty('MSG_LEMBRETE', String(q.mensagem).slice(0, 140));
   if (q.siteUrl && /^https:\/\//.test(q.siteUrl)) p.setProperty('SITE_URL', q.siteUrl);
+  if (q.setores) {
+    var lista = [];
+    (q.setores || []).forEach(function (x) { x = String(x || '').trim().slice(0, 40); if (x && lista.indexOf(x) < 0) lista.push(x); });
+    if (!lista.length) return { erro: 'Informe pelo menos um setor.' };
+    p.setProperty('SETORES', JSON.stringify(lista.slice(0, 40)));
+  }
   if (q.onesignalAppId !== undefined) p.setProperty('ONESIGNAL_APP_ID', String(q.onesignalAppId).trim());
   if (q.onesignalApiKey) p.setProperty('ONESIGNAL_API_KEY', String(q.onesignalApiKey).trim());
   return apiAdminDados_(q);

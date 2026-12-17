@@ -1,7 +1,7 @@
 /* Simulador dos serviços do Google Apps Script, para a DEMONSTRAÇÃO e para testes.
    Na versão real este arquivo não é usado: o app conversa com o Apps Script de verdade. */
 (function (G) {
-  var CHAVE = 'jb-demo-v2';
+  var CHAVE = 'jb-demo-v3';
   var mem = { sheets: {}, props: {}, cache: {} };
   var LS = null;
   try { LS = G.localStorage; var s = LS && LS.getItem(CHAVE); if (s) mem = JSON.parse(s); } catch (e) { LS = null; }
