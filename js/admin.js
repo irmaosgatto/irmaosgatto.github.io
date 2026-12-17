@@ -53,12 +53,17 @@ function rota() {
 }
 addEventListener('hashchange', () => { A.pessoa = null; rota(); scrollTo(0, 0); });
 
-function diaAtual(pg) { return pg.fase === 'durante' ? J.difDias(pg.inicio, pg.hoje) + 1 : pg.fase === 'depois' ? pg.dias : 0; }
-function statusPrograma(pg) {
-  if (pg.fase === 'sem_datas') return 'Datas ainda não definidas: configure em Configurações.';
-  if (pg.fase === 'antes') return `Começa em ${J.dmy(pg.inicio)} (${J.diaSemana(pg.inicio)}) e termina em ${J.dmy(pg.fim)}.`;
-  if (pg.fase === 'depois') return `Programa encerrado: ${J.dmy(pg.inicio)} a ${J.dmy(pg.fim)}.`;
-  return `Hoje é o dia ${diaAtual(pg)} de ${pg.dias} · ${J.dmy(pg.inicio)} a ${J.dmy(pg.fim)}.`;
+/* cada pessoa tem os seus 15 dias, a partir do dia em que se cadastrou */
+function pgDe(p) {
+  const pg = A.d.programa, inicio = p.criado, fim = J.soma(inicio, pg.dias - 1);
+  return Object.assign({}, pg, { inicio, fim, fase: pg.hoje < inicio ? 'antes' : pg.hoje > fim ? 'depois' : 'durante' });
+}
+function diaDe(p) { const pg = A.d.programa; return Math.max(0, Math.min(pg.dias + 1, J.difDias(p.criado, pg.hoje) + 1)); } // dias+1 = concluiu
+function possiveis(P) { const n = A.d.programa.dias; return P.reduce((s, p) => s + Math.min(n, diaDe(p)), 0); }
+function statusPrograma(P) {
+  const pg = A.d.programa, and = P.filter(p => diaDe(p) <= pg.dias).length, fim = P.length - and;
+  return `Cada pessoa faz ${pg.dias} dias a partir do próprio cadastro. Agora: ${and} ${and === 1 ? 'pessoa' : 'pessoas'} no programa, ${fim} ${fim === 1 ? 'concluiu' : 'concluíram'}.` +
+    (pg.cadastroAte ? (pg.cadastroAberto ? ` Cadastros abertos até ${J.dmy(pg.cadastroAte)}.` : ' Cadastros encerrados.') : '');
 }
 function precisaAtencao(resp) { const i = J.indice(resp); return resp.length >= 3 && i < 45; }
 
@@ -88,22 +93,22 @@ function telaVisao() {
   const { programa: pg, porP } = A.d, { P, R, ok } = recorte(), n = R.length;
   const cab = `<div class="in pg">${filtroSetor()}`;
   if (!ok) { app.innerHTML = cab + protegido(P) + '</div>'; return ligarFiltro(telaVisao); }
-  const dia = diaAtual(pg), hojeN = new Set(R.filter(r => r.data === pg.hoje).map(r => r.id)).size;
-  const possiveis = P.length * Math.max(1, pg.fase === 'durante' ? dia : pg.fase === 'depois' ? pg.dias : 1);
-  const adesao = P.length && dia ? Math.round(n / possiveis * 100) : 0;
+  const hojeN = new Set(R.filter(r => r.data === pg.hoje).map(r => r.id)).size;
+  const ativos = P.filter(p => diaDe(p) <= pg.dias).length, poss = possiveis(P);
+  const adesao = poss ? Math.round(n / poss * 100) : 0;
   const aten = P.filter(p => precisaAtencao(porP[p.id] || [])).length;
   const st = J.TEMAS.map(t => { const c = J.contar(R, t.k); return Object.assign({}, t, { c, p: c.map(x => Math.round(x / Math.max(1, n) * 100)) }); }).sort((a, b) => b.p[0] - a.p[0]);
   const pior = st[0], melhor = st.slice().sort((a, b) => b.p[2] - a.p[2])[0];
   const titulo = n ? `${pior.n} é o ponto mais frágil ${nomeGrupo()}: ${pior.p[0]}% dos registros foram “${pior.o[0].toLowerCase()}”` : 'Ainda não há check-ins registrados';
-  const datas = pg.inicio ? J.datasPrograma(pg) : [];
-  const col = datas.map(d => { const rr = R.filter(r => r.data === d); return { d, i: J.indice(rr), n: rr.length, fut: d > pg.hoje }; });
+  const ini = {}; P.forEach(p => ini[p.id] = p.criado);
+  const maxDia = Math.max(0, ...P.map(diaDe));
+  const col = Array.from({ length: pg.dias }, (_, k) => { const rr = R.filter(r => ini[r.id] && J.difDias(ini[r.id], r.data) === k); return { k: k + 1, i: J.indice(rr), n: rr.length, fut: k + 1 > maxDia }; });
   app.innerHTML = cab + `
-  <section class="hero"><div><h1>${esc(titulo)}</h1><p class="st" style="margin-top:12px">${statusPrograma(pg)}</p>
-    ${datas.length ? `<div class="prog" style="--n:${pg.dias}">${datas.map(d => `<i class="${d < pg.hoje ? 'ja' : d === pg.hoje ? 'hj' : ''}" title="${J.dm(d)}"></i>`).join('')}</div>` : ''}</div>
+  <section class="hero"><div><h1>${esc(titulo)}</h1><p class="st" style="margin-top:12px">${statusPrograma(P)}</p></div>
    <div><p style="margin:0">${n ? `Melhor tema ${esc(nomeGrupo())}: <b>${melhor.n}</b>, com ${melhor.p[2]}% dos registros positivos.` : 'Assim que os check-ins começarem, os gráficos aparecem aqui.'}</p>
    <p class="nota" style="margin-top:8px">Esta tela pode ser mostrada à liderança: só tem resultados do grupo e por setor, sem nomes. As devolutivas individuais ficam só com a organização e com cada participante.</p></div></section>
   <div class="nums"><div><b>${P.length}</b><span>participantes cadastrados</span></div>
-   <div><b>${hojeN}</b><span>responderam hoje${P.length ? ' (' + Math.round(hojeN / P.length * 100) + '%)' : ''}</span></div>
+   <div><b>${hojeN}</b><span>responderam hoje${ativos ? ' (' + Math.round(hojeN / ativos * 100) + '% de quem está no programa)' : ''}</span></div>
    <div><b>${adesao}%</b><span>adesão (check-ins feitos ÷ possíveis)</span></div>
    <div><b>${J.indice(R) ?? '–'}</b><span>índice de bem-estar (0 a 100)</span></div>
    <div class="sol"><b>${aten}</b><span>com muitos dias difíceis (índice abaixo de 45)</span></div></div>
@@ -111,22 +116,21 @@ function telaVisao() {
    <section class="box"><h3>Como ${A.setor ? 'o setor' : 'o grupo'} se sentiu, por tema</h3><p class="nota">Porcentagem dos ${n} check-ins, do tema mais difícil para o mais tranquilo.</p>
     ${st.map(t => `<div class="row"><div class="t">${t.n}<small>${t.p[2]}% bem · ${t.p[1]}% mais ou menos · ${t.p[0]}% mal</small></div>${J.barra(t.c, n, 20)}</div>`).join('')}
     <div class="leg" style="justify-content:flex-start"><span><i style="background:var(--bem)"></i>Bem</span><span><i style="background:var(--med)"></i>Mais ou menos</span><span><i style="background:var(--mal)"></i>Mal</span></div></section>
-   <section class="box"><h3>Bem-estar dia a dia</h3><p class="nota">Índice médio em cada dia (0 a 100). Embaixo, quantas pessoas responderam.</p>
-    ${col.length ? `<div class="colunas">${col.map(c => `<div title="${J.dm(c.d)}: ${c.i ?? 'sem dados'} · ${c.n} respostas">${c.n ? `<b>${c.i}</b><i style="height:${c.i}%;background:${J.corIndice(c.i)}"></i>` : c.fut ? '<i class="vazio" style="opacity:.5"></i>' : '<b>–</b>'}<small>${J.dm(c.d)}<br>${c.n ? c.n + 'p' : ''}</small></div>`).join('')}</div>` : '<p class="nota">Defina as datas do programa em Configurações.</p>'}
+   <section class="box"><h3>Bem-estar dia a dia</h3><p class="nota">Índice médio (0 a 100) em cada dia do programa. O dia 1 é o dia do cadastro de cada pessoa. Embaixo, quantas pessoas responderam.</p>
+    <div class="colunas">${col.map(c => `<div title="Dia ${c.k}: ${c.i ?? 'sem dados'} · ${c.n} respostas">${c.n ? `<b>${c.i}</b><i style="height:${c.i}%;background:${J.corIndice(c.i)}"></i>` : c.fut ? '<i class="vazio" style="opacity:.5"></i>' : '<b>–</b>'}<small>dia ${c.k}<br>${c.n ? c.n + 'p' : ''}</small></div>`).join('')}</div>
    </section></div>
   ${A.setor ? '' : comparaSetores()}</div>`;
   ligarFiltro(telaVisao);
 }
 
 function comparaSetores() {
-  const { participantes, porP, rodaP, programa: pg } = A.d, grupos = {};
+  const { participantes, porP, rodaP } = A.d, grupos = {};
   participantes.forEach(p => (grupos[p.setor || 'Não informado'] = grupos[p.setor || 'Não informado'] || []).push(p));
-  const dia = diaAtual(pg) || 1;
   const lin = Object.entries(grupos).map(([s, P]) => {
     const R = P.flatMap(p => porP[p.id] || []), W = P.map(p => (rodaP[p.id] || {}).final || (rodaP[p.id] || {}).inicial).filter(Boolean);
     const st = J.TEMAS.map(t => { const c = J.contar(R, t.k); return { t, mal: c[0] / Math.max(1, R.length) }; }).sort((a, b) => b.mal - a.mal)[0];
     const ar = W.length ? J.AREAS.map(a => ({ a, m: media(W, a.k) })).sort((x, y) => x.m - y.m)[0] : null;
-    return { s, n: P.length, i: J.indice(R), ades: Math.round(R.length / (P.length * dia) * 100), st: R.length ? st : null, ar };
+    return { s, n: P.length, i: J.indice(R), ades: Math.round(R.length / Math.max(1, possiveis(P)) * 100), st: R.length ? st : null, ar };
   }).sort((a, b) => (b.n >= MINIMO) - (a.n >= MINIMO) || (a.i ?? 999) - (b.i ?? 999));
   return `<section class="box" style="margin-top:20px"><h3>Comparação entre setores</h3><p class="nota">Do índice mais baixo para o mais alto. Setores com menos de ${MINIMO} participantes ficam ocultos. Clique no nome para ver o setor em detalhe.</p>
   <div class="tab-wrap" style="margin-top:10px"><table><thead><tr><th>Setor</th><th>Pessoas</th><th>Adesão</th><th>Índice</th><th>Tema mais difícil</th><th>Área da roda mais baixa</th></tr></thead><tbody>
@@ -147,7 +151,7 @@ function telaRoda() {
   const temFim = fim.length > 0, atual = temFim ? mf : mi;
   const ord = J.AREAS.slice().sort((a, b) => (atual[a.k] ?? 0) - (atual[b.k] ?? 0));
   app.innerHTML = cab + `
-  <p class="lead">Média das notas (0 a 10). ${ini.length} pessoas fizeram a roda no início${temFim ? ` e ${fim.length} no fim. A cor mostra o fim; a linha tracejada, o início` : '. A roda final abre no último dia do programa'}.</p>
+  <p class="lead">Média das notas (0 a 10). ${ini.length} pessoas fizeram a roda no início${temFim ? ` e ${fim.length} no fim. A cor mostra o fim; a linha tracejada, o início` : '. A roda final abre no 15º dia de cada pessoa'}.</p>
   ${ini.length ? `<div class="cols"><section class="box"><div class="roda-box">${J.rodaSVG(atual, temFim ? mi : null, 'Roda média')}${J.legendaRoda(temFim)}</div></section>
   <section class="box"><h3>Áreas que mais pedem atenção</h3><p class="nota">As três médias mais baixas${temFim ? ' no fim do programa' : ''}.</p>
    ${ord.slice(0, 3).map(a => `<div class="dica"><h3>${a.n} · média ${fmt(atual[a.k])}</h3><p>${a.q}</p></div>`).join('')}
@@ -182,11 +186,11 @@ function tabela() {
   const lin = P.map((p, i) => ({ p, i, r: porP[p.id] || [], w: rodaP[p.id] || {} }))
     .filter(x => (!q || x.p.nome.toLowerCase().includes(A.busca.toLowerCase())) && (!A.atencao || precisaAtencao(x.r)) && (!A.setorP || (x.p.setor || 'Não informado') === A.setorP))
     .sort((a, b) => a.p.nome.localeCompare(b.p.nome, 'pt'));
-  $('tab').innerHTML = `<p class="nota">${lin.length} de ${P.length} participantes</p><div class="tab-wrap"><table><thead><tr><th>Nome</th><th>Setor</th><th>Idade</th><th>Cadastro</th><th>Check-ins</th><th>Hoje</th><th>Índice</th><th>Roda</th><th></th></tr></thead><tbody>
-  ${lin.map(x => { const ind = J.indice(x.r), hj = x.r.some(r => r.data === pg.hoje);
-    return `<tr><td>${esc(nomeVis(x.p, x.i))}</td><td>${esc(x.p.setor || '–')}</td><td class="num">${A.anon ? '–' : idade(x.p.nascimento)}</td><td class="num">${J.dm(x.p.criado)}</td>
+  $('tab').innerHTML = `<p class="nota">${lin.length} de ${P.length} participantes</p><div class="tab-wrap"><table><thead><tr><th>Nome</th><th>Setor</th><th>Idade</th><th>Cadastro</th><th>Situação</th><th>Check-ins</th><th>Hoje</th><th>Índice</th><th>Roda</th><th></th></tr></thead><tbody>
+  ${lin.map(x => { const ind = J.indice(x.r), hj = x.r.some(r => r.data === pg.hoje), dia = diaDe(x.p);
+    return `<tr><td>${esc(nomeVis(x.p, x.i))}</td><td>${esc(x.p.setor || '–')}</td><td class="num">${A.anon ? '–' : idade(x.p.nascimento)}</td><td class="num">${J.dm(x.p.criado)}</td><td>${dia > pg.dias ? 'concluiu' : `dia ${dia} de ${pg.dias}`}</td>
     <td class="num"><span class="mini"><i style="width:${x.r.length / pg.dias * 100}%"></i></span>${x.r.length}/${pg.dias}</td>
-    <td>${hj ? '<span class="pill ok">feito</span>' : pg.fase === 'durante' ? '<span class="pill">pendente</span>' : ''}</td>
+    <td>${hj ? '<span class="pill ok">feito</span>' : dia <= pg.dias ? '<span class="pill">pendente</span>' : ''}</td>
     <td>${ind == null ? '–' : `<span class="ind" style="background:${J.corIndice(ind)};color:${ind >= 45 && ind < 70 ? '#3a2600' : '#fff'}">${ind}</span>`}</td>
     <td>${x.w.inicial ? '<span class="pill ok">início</span> ' : ''}${x.w.final ? '<span class="pill ok">fim</span>' : ''}</td>
     <td><div class="acoes">${x.r.length || x.w.inicial ? `<button class="bt pri" data-a="pessoa" data-id="${esc(x.p.id)}">Ver devolutiva</button>` : ''}<button class="bt perigo" data-a="excluir" data-id="${esc(x.p.id)}">Excluir</button></div></td></tr>`; }).join('')}
@@ -195,7 +199,7 @@ function tabela() {
 function verPessoa(id) {
   A.pessoa = id; const p = A.d.participantes.find(x => x.id === id); if (!p) { A.pessoa = null; return telaPessoas(); }
   const i = A.d.participantes.indexOf(p);
-  app.innerHTML = `<div class="in pg"><div class="pessoa-wrap">${J.devolutiva(nomeVis(p, i), A.d.porP[id] || [], A.d.rodaP[id] || {}, A.d.programa, 'fechar-pessoa')}</div></div>`;
+  app.innerHTML = `<div class="in pg"><div class="pessoa-wrap">${J.devolutiva(nomeVis(p, i), A.d.porP[id] || [], A.d.rodaP[id] || {}, pgDe(p), 'fechar-pessoa')}</div></div>`;
   scrollTo(0, 0);
 }
 
@@ -203,17 +207,16 @@ function verPessoa(id) {
 function urlApp() { return new URL('index.html', location.href).href; }
 function telaAjustes() {
   const pg = A.d.programa;
-  app.innerHTML = `<div class="in pg"><h2 class="t">Configurações</h2><p class="lead">Datas do programa, lembrete diário e link para divulgar.</p>
+  app.innerHTML = `<div class="in pg"><h2 class="t">Configurações</h2><p class="lead">Cadastros, setores e link para divulgar.</p>
   <div class="cfg">
-   <section class="box"><h3>Datas do programa</h3><p class="nota">O programa dura ${pg.dias} dias. Escolha o primeiro dia; o último é calculado.</p>
-    <label class="f" for="ini">Primeiro dia</label><input class="i" type="date" id="ini" value="${esc(pg.inicio)}">
-    <p style="margin-top:10px" id="fimTxt">${pg.inicio ? `Último dia: <b>${J.dmy(pg.fim)}</b> (${J.diaSemana(pg.fim)})` : ''}</p>
-    <p class="nota">Antes do primeiro dia, as pessoas já podem se cadastrar e fazer a Roda da Vida. Depois do último dia, o check-in fecha e a devolutiva abre para todos.</p>
-    <button class="bt pri" data-a="salvar-datas">Salvar datas</button></section>
+   <section class="box"><h3>Período do programa</h3><p class="nota">Cada pessoa faz ${pg.dias} dias a partir do dia em que se cadastra. Quem se cadastrar na palestra de hoje termina em ${J.dmy(J.soma(pg.hoje, pg.dias - 1))}. No ${pg.dias}º dia, depois do check-in, abrem a Roda final e a devolutiva.</p>
+    <label class="f" for="cadAte">Último dia para novos cadastros (opcional)</label><input class="i" type="date" id="cadAte" value="${esc(pg.cadastroAte || '')}">
+    <p style="margin-top:10px" id="fimTxt">${pg.cadastroAte ? `Quem se cadastrar nesse dia termina em <b>${J.dmy(J.soma(pg.cadastroAte, pg.dias - 1))}</b>.` : 'Sem data: os cadastros ficam abertos.'}</p>
+    <button class="bt pri" data-a="salvar-cadastro">Salvar</button></section>
    <section class="box"><h3>Setores</h3><p class="nota">Um setor por linha. É a lista que aparece no cadastro. Para trocar o nome de um setor que já tem pessoas, avise o Claude: mudar só aqui separa as pessoas antigas das novas.</p>
     <label class="f" for="setoresTxt">Lista de setores</label><textarea class="i" id="setoresTxt" rows="10" style="font-size:16px;line-height:1.5">${esc((pg.setores || []).join('\n'))}</textarea>
     <button class="bt pri" data-a="salvar-setores">Salvar setores</button></section>
-   <section class="box"><h3>Lembrete diário</h3><p class="nota">Vai só para quem ativou o lembrete no celular e ainda não respondeu no dia.</p>
+   <section class="box" ${A.d.lembretesAtivos ? '' : 'hidden'}><h3>Lembrete diário</h3><p class="nota">Vai só para quem ativou o lembrete no celular e ainda não respondeu no dia.</p>
     <label class="f" for="hora">Horário</label><select class="i" id="hora">${Array.from({ length: 17 }, (_, i) => i + 6).map(h => `<option value="${h}" ${h === pg.hora ? 'selected' : ''}>${h}h</option>`).join('')}</select>
     <label class="f" for="msgL">Mensagem (até 140 letras)</label><input class="i" id="msgL" maxlength="140" value="${esc(pg.mensagem)}">
     <button class="bt pri" data-a="salvar-lembrete">Salvar lembrete</button>
@@ -227,7 +230,7 @@ function telaAjustes() {
     <code class="url" id="url">${esc(urlApp())}</code>
     <div class="qr"><div id="qr"></div><div class="acoes" style="flex-direction:column"><button class="bt" data-a="copiar">Copiar link</button><button class="bt" data-a="baixar-qr">Baixar QR Code</button></div></div></section>
   </div></div>`;
-  $('ini').addEventListener('input', e => { const v = e.target.value; $('fimTxt').innerHTML = v ? `Último dia: <b>${J.dmy(J.soma(v, pg.dias - 1))}</b> (${J.diaSemana(J.soma(v, pg.dias - 1))})` : ''; });
+  $('cadAte').addEventListener('input', e => { const v = e.target.value; $('fimTxt').innerHTML = v ? `Quem se cadastrar nesse dia termina em <b>${J.dmy(J.soma(v, pg.dias - 1))}</b>.` : 'Sem data: os cadastros ficam abertos.'; });
   try { const q = qrcode(0, 'M'); q.addData(urlApp()); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); } catch (e) { $('qr').textContent = 'QR Code indisponível.'; }
 }
 async function salvarCfg(b, dados, ok) {
@@ -287,11 +290,7 @@ document.addEventListener('click', async e => {
       try { const r = await J.api('adminExcluir', { token: A.token, id: p.id }); if (r.erro) return aviso(r.erro); receber(r); telaPessoas(); aviso('Participante excluído.', true); } catch (x) { aviso('Não foi possível conectar.'); }
       return;
     }
-    case 'salvar-datas': {
-      const v = $('ini').value;
-      if (v && pg.inicio && v !== pg.inicio && A.d.respostas.length && !await confirmar('Mudar as datas?', 'Já existem check-ins registrados. Os que ficarem fora do novo período não aparecem mais no mapa dos dias.', 'Mudar datas')) return;
-      return salvarCfg(a, { inicio: v }, 'Datas salvas.');
-    }
+    case 'salvar-cadastro': return salvarCfg(a, { cadastroAte: $('cadAte').value }, $('cadAte').value ? 'Data salva.' : 'Cadastros abertos sem data final.');
     case 'salvar-lembrete': return salvarCfg(a, { hora: +$('hora').value, mensagem: $('msgL').value.trim() }, 'Lembrete salvo.');
     case 'salvar-onesignal': {
       const id = $('osId').value.trim(), k = $('osKey').value.trim();

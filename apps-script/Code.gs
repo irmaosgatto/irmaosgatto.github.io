@@ -8,7 +8,7 @@ var ADMIN_USUARIO = 'organizador';
 var ADMIN_SENHA = 'troque-esta-senha';
 
 var FUSO = 'America/Sao_Paulo';
-var DIAS_PROGRAMA = 15;
+var DIAS_PROGRAMA = 15; // cada pessoa tem 15 dias, contados a partir do dia do próprio cadastro
 var TEMAS = ['sono', 'energia', 'humor', 'calma', 'paciencia', 'foco', 'corpo', 'conexao'];
 var AREAS = ['saude', 'emocional', 'lazer', 'familia', 'social', 'afetiva', 'trabalho', 'financas', 'aprendizado', 'proposito'];
 var CAB_P = ['id', 'nome', 'nome_chave', 'nascimento', 'criado_em', 'consentimento', 'setor'];
@@ -74,18 +74,25 @@ function chaveNome_(n) {
 }
 function trava_() { var l = LockService.getScriptLock(); l.waitLock(30000); return l; }
 
-function programa_() {
-  var p = props_();
-  var inicio = p.getProperty('INICIO') || '';
-  var hoje = hoje_();
-  var fim = inicio ? somaDias_(inicio, DIAS_PROGRAMA - 1) : '';
-  var fase = !inicio ? 'sem_datas' : hoje < inicio ? 'antes' : hoje > fim ? 'depois' : 'durante';
-  return {
-    inicio: inicio, fim: fim, dias: DIAS_PROGRAMA, hoje: hoje, fase: fase,
+/**
+ * Dados gerais do programa. Com um participante (linha da planilha), inclui a janela dele:
+ * início = dia do cadastro, fim = 14 dias depois, fase = 'durante' ou 'depois'.
+ */
+function programa_(part) {
+  var p = props_(), hoje = hoje_(), ate = p.getProperty('CADASTRO_ATE') || '';
+  var pg = {
+    dias: DIAS_PROGRAMA, hoje: hoje,
+    cadastroAte: ate, cadastroAberto: !ate || hoje <= ate,
     hora: Number(p.getProperty('HORA_LEMBRETE') || 17),
     mensagem: p.getProperty('MSG_LEMBRETE') || 'Já fez seu check-in de hoje? Leva só 1 minuto. 💚',
     setores: setores_()
   };
+  if (part) {
+    pg.inicio = normData_(part[4]);
+    pg.fim = somaDias_(pg.inicio, DIAS_PROGRAMA - 1);
+    pg.fase = hoje < pg.inicio ? 'antes' : hoje > pg.fim ? 'depois' : 'durante';
+  }
+  return pg;
 }
 
 function setores_() {
@@ -136,6 +143,7 @@ function apiCadastrar_(q) {
     var sh = aba_('Participantes', CAB_P);
     var ja = linhas_(sh).filter(function (r) { return r[2] === chave && normData_(r[3]) === nasc; })[0];
     if (ja) return { id: ja[0], nome: ja[1], jaExistia: true };
+    if (!programa_().cadastroAberto) return { erro: 'As inscrições para o programa já foram encerradas.' };
     var id = Utilities.getUuid();
     sh.appendRow([id, nome, chave, nasc, carimbo_(), 'sim', setor]);
     return { id: id, nome: nome };
@@ -156,7 +164,7 @@ function apiEstado_(q) {
     .map(respostaDe_).sort(function (a, b) { return a.data < b.data ? -1 : 1; });
   var roda = {};
   linhas_(aba_('Roda', CAB_W)).forEach(function (r) { if (r[0] === q.id) roda[r[1]] = rodaDe_(r); });
-  return { participante: { id: p[0], nome: p[1], setor: p[6] || '' }, respostas: resp, roda: roda, programa: programa_() };
+  return { participante: { id: p[0], nome: p[1], setor: p[6] || '' }, respostas: resp, roda: roda, programa: programa_(p) };
 }
 
 /** Para quem se cadastrou sem setor (ou cujo setor mudou de nome). */
@@ -171,11 +179,11 @@ function apiSetor_(q) {
 }
 
 function apiCheckin_(q) {
-  if (!participante_(q.id)) return { erro: 'Cadastro não encontrado.' };
-  var pg = programa_();
-  if (pg.fase === 'sem_datas') return { erro: 'As datas do programa ainda não foram definidas.' };
-  if (pg.fase === 'antes') return { erro: 'O programa começa em ' + pg.inicio.split('-').reverse().join('/') + '.' };
-  if (pg.fase === 'depois') return { erro: 'O programa já terminou.' };
+  var part = participante_(q.id);
+  if (!part) return { erro: 'Cadastro não encontrado.' };
+  var pg = programa_(part);
+  if (pg.fase === 'antes') return { erro: 'Seu programa começa em ' + pg.inicio.split('-').reverse().join('/') + '.' };
+  if (pg.fase === 'depois') return { erro: 'Seus ' + DIAS_PROGRAMA + ' dias já terminaram.' };
   var v = q.valores || {};
   var vals = TEMAS.map(function (t) { return Number(v[t]); });
   if (vals.some(function (x) { return [0, 1, 2].indexOf(x) < 0; })) return { erro: 'Responda todos os itens.' };
@@ -190,10 +198,11 @@ function apiCheckin_(q) {
 }
 
 function apiRoda_(q) {
-  if (!participante_(q.id)) return { erro: 'Cadastro não encontrado.' };
+  var part = participante_(q.id);
+  if (!part) return { erro: 'Cadastro não encontrado.' };
   var fase = q.fase === 'final' ? 'final' : 'inicial';
-  var pg = programa_();
-  if (fase === 'final' && pg.fase !== 'depois' && pg.hoje !== pg.fim) return { erro: 'A Roda final abre no último dia do programa.' };
+  var pg = programa_(part);
+  if (fase === 'final' && pg.fase !== 'depois' && pg.hoje !== pg.fim) return { erro: 'A Roda final abre no seu último dia do programa.' };
   var n = q.notas || {};
   var vals = AREAS.map(function (a) { return Number(n[a]); });
   if (vals.some(function (x) { return !(x >= 0 && x <= 10) || Math.round(x) !== x; })) return { erro: 'Dê uma nota de 0 a 10 para cada área.' };
@@ -226,7 +235,7 @@ function apiAdminDados_(q) {
     programa: programa_(),
     lembretesAtivos: !!(props_().getProperty('ONESIGNAL_APP_ID') && props_().getProperty('ONESIGNAL_API_KEY')),
     participantes: linhas_(aba_('Participantes', CAB_P)).map(function (r) {
-      return { id: r[0], nome: r[1], nascimento: normData_(r[3]), criado: String(r[4]).slice(0, 10), setor: r[6] || '' };
+      return { id: r[0], nome: r[1], nascimento: normData_(r[3]), criado: normData_(r[4]), setor: r[6] || '' };
     }),
     respostas: linhas_(aba_('Respostas', CAB_R)).map(respostaDe_),
     roda: linhas_(aba_('Roda', CAB_W)).map(rodaDe_)
@@ -236,9 +245,9 @@ function apiAdminDados_(q) {
 function apiAdminSalvarConfig_(q) {
   if (!tokenOk_(q.token)) return { erro: 'sessao' };
   var p = props_();
-  if (q.inicio !== undefined) {
-    if (q.inicio && !/^\d{4}-\d{2}-\d{2}$/.test(q.inicio)) return { erro: 'Data de início inválida.' };
-    p.setProperty('INICIO', q.inicio || '');
+  if (q.cadastroAte !== undefined) {
+    if (q.cadastroAte && !/^\d{4}-\d{2}-\d{2}$/.test(q.cadastroAte)) return { erro: 'Data inválida.' };
+    p.setProperty('CADASTRO_ATE', q.cadastroAte || '');
   }
   if (q.hora !== undefined) {
     var h = Number(q.hora); if (!(h >= 6 && h <= 22)) return { erro: 'Horário entre 6h e 22h.' };
@@ -278,8 +287,8 @@ function apiAdminLembrete_(q) {
 
 /** Chamado de hora em hora pelo acionador criado em configurar(). */
 function lembreteDiario() {
-  var pg = programa_();
-  if (pg.fase !== 'durante' || horaAgora_() !== pg.hora) return;
+  var p = props_();
+  if (!p.getProperty('ONESIGNAL_APP_ID') || horaAgora_() !== programa_().hora) return;
   enviarLembrete_(false);
 }
 
@@ -289,7 +298,9 @@ function enviarLembrete_(manual) {
   var pg = programa_();
   var feitos = {};
   linhas_(aba_('Respostas', CAB_R)).forEach(function (r) { if (normData_(r[1]) === pg.hoje) feitos[r[0]] = 1; });
-  var pend = linhas_(aba_('Participantes', CAB_P)).map(function (r) { return r[0]; }).filter(function (id) { return !feitos[id]; });
+  var pend = linhas_(aba_('Participantes', CAB_P))
+    .filter(function (r) { return programa_(r).fase === 'durante' && !feitos[r[0]]; }) // só quem está nos seus 15 dias
+    .map(function (r) { return r[0]; });
   var enviados = 0;
   for (var i = 0; i < pend.length; i += 2000) {
     var lote = pend.slice(i, i + 2000);

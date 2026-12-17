@@ -1,6 +1,6 @@
 # Janeiro Branco · Irmãos Gatto Agro
 
-App instalável (PWA) para 15 dias de check-in emocional, com Roda da Vida no início e no fim, lembrete diário no celular e painel do organizador para o computador.
+App instalável (PWA) para 15 dias de check-in emocional, com Roda da Vida no início e no fim e painel do organizador para o computador.
 
 **Custo: zero.** Você não instala nenhum programa: só cria três contas gratuitas (Google, GitHub e OneSignal).
 
@@ -44,7 +44,10 @@ Enquanto o `config.js` estiver com `API_URL: ''`, o app roda em **modo demonstra
 
 Quer um endereço próprio, como `bemestar.irmaosgatto.com.br`? Dá para apontar um domínio em Settings → Pages → Custom domain. É opcional.
 
-## Passo 3 · Notificações diárias (OneSignal) · 15 minutos
+## Passo 3 (opcional) · Notificações no celular (OneSignal) · 15 minutos
+
+Não é necessário se os lembretes forem pelo WhatsApp. Sem o OneSignal, o app simplesmente não mostra o botão de lembrete.
+
 
 1. Crie uma conta gratuita em onesignal.com e clique em **New App/Website**. Dê o nome "Janeiro Branco" e escolha **Web**.
 2. Em **Integration**, escolha **Custom Code** e preencha:
@@ -63,7 +66,8 @@ Quer um endereço próprio, como `bemestar.irmaosgatto.com.br`? Dá para apontar
 
 ## Passo 4 · Antes de lançar
 
-1. No painel, em **Configurações**, defina o **primeiro dia**. O último é calculado (15 dias).
+1. **Cada pessoa faz 15 dias a partir do dia em que se cadastra.** Assim, cada unidade começa no dia da sua palestra. Quem se cadastra no dia 10 faz o check-in do dia 10 ao dia 24.
+   Se quiser, em **Configurações**, defina o **último dia para novos cadastros**. Depois dessa data, o app recusa cadastros novos. Quem já tem cadastro continua entrando normalmente.
 2. Copie o link ou baixe o **QR Code** para o telão e o WhatsApp.
 3. Faça um teste completo com 2 ou 3 pessoas. Depois apague os testes no painel (Participantes → Excluir).
 
@@ -71,9 +75,9 @@ Quer um endereço próprio, como `bemestar.irmaosgatto.com.br`? Dá para apontar
 
 1. Cadastro com **nome completo, data de nascimento e setor**, mais o aceite do termo.
 2. **Roda da Vida inicial**: notas de 0 a 10 em 10 áreas, com a roda desenhada na hora.
-3. **Antes do início**, o app mostra a contagem regressiva, o botão para instalar e o lembrete.
+3. **Os 15 dias começam no dia do cadastro** (o dia 1 já vale). O app mostra "Dia N de 15" e as bolinhas dos dias da própria pessoa.
 4. **Durante os 15 dias**, um check-in por dia: 8 perguntas com carinhas. Dias perdidos ficam em branco no mapa. Dá para corrigir as respostas do mesmo dia.
-5. **No último dia**, depois do check-in, a pessoa refaz a Roda (final) e abre a **devolutiva**: índice de bem-estar, mapa dos dias, temas, pontos fortes, pontos de atenção com dicas, roda antes e depois, e apoio (CVV 188).
+5. **No 15º dia da pessoa**, depois do check-in, a pessoa refaz a Roda (final) e abre a **devolutiva**: índice de bem-estar, mapa dos dias, temas, pontos fortes, pontos de atenção com dicas, roda antes e depois, e apoio (CVV 188).
 6. Quem trocar de celular entra em **"Já tenho cadastro"** com o mesmo nome e a mesma data de nascimento. Acentos e maiúsculas não importam.
 
 ### Roda da Vida (10 áreas)
@@ -86,10 +90,10 @@ Quer um endereço próprio, como `bemestar.irmaosgatto.com.br`? Dá para apontar
 - **Filtro por setor** em Visão geral e Roda da Vida, e uma **comparação entre setores** (índice, adesão, tema mais difícil e área da roda mais baixa). Setores com **menos de 5 pessoas ficam ocultos**, para ninguém ser identificado.
 - **O que mostrar à liderança:** Visão geral e Roda da Vida (empresa e setores), sempre sem nomes. As devolutivas individuais são só para a própria pessoa e para a organização.
 - A lista de setores fica em **Configurações → Setores** (um por linha). Ela já vem com: Escritório LEM, Escritório Barreiras, Sudotex, Liberdade, El'dourado, Placas, Vale do Ouro e São Marcos.
-- **Visão geral:** número de participantes, quem respondeu hoje, adesão, índice do grupo e quantos tiveram muitos dias difíceis. Tem um título automático com o ponto mais frágil do grupo, as barras por tema e o bem-estar dia a dia.
+- **Visão geral:** número de participantes, quem respondeu hoje, adesão, índice do grupo e quantos tiveram muitos dias difíceis. Tem um título automático com o ponto mais frágil do grupo, as barras por tema e o bem-estar dia a dia (dia 1 a 15 de cada pessoa, não datas do calendário). Mostra também quantas pessoas estão no programa e quantas já concluíram. A adesão considera os dias que cada pessoa já teve.
 - **Roda da Vida:** a roda média do grupo, início × fim, e as áreas mais baixas.
-- **Participantes:** busca, filtro "muitos dias difíceis", devolutiva individual, exclusão (LGPD), **ocultar nomes** para projetar e download em CSV (abre no Excel).
-- **Configurações:** datas, horário e texto do lembrete, OneSignal, link e QR Code.
+- **Participantes:** busca, em que dia cada pessoa está, filtro "muitos dias difíceis", devolutiva individual, exclusão (LGPD), **ocultar nomes** para projetar e download em CSV (abre no Excel).
+- **Configurações:** último dia para novos cadastros (opcional), setores, link e QR Code.
 
 ## Cuidados (LGPD e ética)
 - Dados de saúde emocional são **sensíveis**. Combine com a empresa quem guarda os dados e quando serão apagados (sugestão: até 60 dias após a palestra).

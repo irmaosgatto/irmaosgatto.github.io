@@ -38,16 +38,16 @@ function cartoesApoio() {
   const pg = S.est.programa, hora = pg.hora || 17;
   let h = '';
   if (!standalone && !LS.get('jb-sem-instalar')) {
-    if (iOS) h += `<div class="card verde"><h3>Coloque o app na tela do iPhone</h3><p>No <b>Safari</b>, toque em <b>Compartilhar</b> (o quadrado com a seta para cima) e depois em <b>Adicionar à Tela de Início</b>. Depois abra sempre pelo ícone. Assim você também recebe o lembrete diário.</p><button class="link" data-a="nao-instalar">Agora não</button></div>`;
+    if (iOS) h += `<div class="card verde"><h3>Coloque o app na tela do iPhone</h3><p>No <b>Safari</b>, toque em <b>Compartilhar</b> (o quadrado com a seta para cima) e depois em <b>Adicionar à Tela de Início</b>. Depois abra sempre pelo ícone.</p><button class="link" data-a="nao-instalar">Agora não</button></div>`;
     else h += `<div class="card verde"><h3>Instale o app no celular</h3><p>Fica um ícone na tela inicial e você não precisa procurar o link.</p>
       ${instalar ? '<button class="btn" data-a="instalar">Instalar o app</button>' : '<p class="nota">No Chrome, toque no menu <b>⋮</b> e depois em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</p>'}<button class="link" data-a="nao-instalar">Agora não</button></div>`;
   }
-  if (pg.fase === 'antes' || pg.fase === 'durante' || pg.fase === 'sem_datas') {
+  if (J.CFG.ONESIGNAL_APP_ID && (pg.fase === 'antes' || pg.fase === 'durante')) { // lembrete só se o OneSignal estiver configurado
     const p = permissao();
     if (p === 'granted' && J.CFG.ONESIGNAL_APP_ID) h += `<p class="nota" style="text-align:center"><span class="pill ok">Lembrete diário ativado · ${hora}h</span></p>`;
     else if (p === 'denied' && J.CFG.ONESIGNAL_APP_ID) h += `<div class="card"><h3>Lembrete bloqueado</h3><p class="nota">As notificações deste app estão bloqueadas. Para receber o lembrete, libere nas configurações do celular.</p></div>`;
     else if (iOS && !standalone) {} // precisa instalar primeiro (cartão acima)
-    else if (p !== 'indisponivel' || !J.CFG.ONESIGNAL_APP_ID) h += `<div class="card sol"><h3>Quer um lembrete todo dia?</h3><p>O app avisa você às <b>${hora}h</b>, só nos dias em que ainda não respondeu.</p><button class="btn sun" data-a="lembrete">Ativar lembrete diário</button></div>`;
+    else if (p !== 'indisponivel') h += `<div class="card sol"><h3>Quer um lembrete todo dia?</h3><p>O app avisa você às <b>${hora}h</b>, só nos dias em que ainda não respondeu.</p><button class="btn sun" data-a="lembrete">Ativar lembrete diário</button></div>`;
   }
   return h;
 }
@@ -108,6 +108,7 @@ async function carregar() {
     const r = await J.api('estado', { id: S.id });
     if (r.erro) { S.id = null; LS.set('jb-id', null); return telaEntrada('entrar'); }
     S.est = r; S.edit = false; S.resp = {};
+    if (J.DEMO) barraDemo();
     if (!r.roda.inicial) { S.tela = 'roda'; S.fase = 'inicial'; S.notas = {}; } else if (S.tela !== 'devolutiva' && S.tela !== 'roda-ver') S.tela = 'home';
     render();
   } catch (x) { app.innerHTML = `<div class="in carr"><p>${ERRO_REDE}</p><button class="btn" data-a="recarregar">Tentar de novo</button></div>`; }
@@ -275,13 +276,13 @@ document.addEventListener('click', async e => {
 function barraDemo() {
   if (!J.DEMO) return;
   J.prepararDemo().then(() => {
-    const d = JB_DEMO.dia();
+    const d = S.id ? JB_DEMO.dia(S.id) : 0;
     $('demo').innerHTML = `<div class="demo"><div class="in"><span>Demonstração com dados fictícios.</span>
-      <label>Simular hoje como <select id="demoDia" aria-label="Dia simulado">${[['0', 'antes do início'], ...Array.from({ length: 15 }, (_, i) => [String(i + 1), 'dia ' + (i + 1)]), ['16', 'depois do fim']].map(([v, t]) => `<option value="${v}" ${+v === d ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label>Simular hoje como meu <select id="demoDia" aria-label="Dia simulado">${[...(d ? [] : [['0', 'faça o cadastro primeiro']]), ...Array.from({ length: 15 }, (_, i) => [String(i + 1), 'dia ' + (i + 1)]), ['16', 'depois dos 15 dias']].map(([v, t]) => `<option value="${v}" ${+v === d ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <button data-a="demo-preencher">Preencher meus dias anteriores</button>
       <a href="admin.html" style="color:#3a2600;font-weight:800">Painel do organizador →</a>
       <button data-a="demo-apagar">Recomeçar</button></div></div>`;
-    $('demoDia').addEventListener('change', e => { const v = +e.target.value; JB_DEMO.definirDia(v === 0 ? -2 : v === 16 ? 17 : v); S.tela = 'home'; carregar(); });
+    $('demoDia').addEventListener('change', e => { const v = +e.target.value; if (!S.id || !v) return; JB_DEMO.definirDia(S.id, v === 16 ? 17 : v); S.tela = 'home'; carregar(); });
   });
 }
 

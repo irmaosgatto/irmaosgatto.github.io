@@ -1,6 +1,6 @@
 # Janeiro Branco · Irmãos Gatto Agro
 
-App instalável para 15 dias de check-in emocional, com Roda da Vida no início e no fim, lembrete diário e painel do organizador.
+App instalável para 15 dias de check-in emocional, com Roda da Vida no início e no fim (15 dias contados do cadastro de cada pessoa) e painel do organizador.
 
 - App do funcionário: `index.html`
 - Painel do organizador: `admin.html`
